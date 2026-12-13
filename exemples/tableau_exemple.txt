@@ -1,0 +1,39 @@
+Slide
+
+Image attendue
+1
+
+Logo Tech4Art — « A » à facettes (logo-full), petit format
+1
+
+Héros · 4:5 · capture d'un workflow ComfyUI de la séance (toile complète, nœuds colorés) avec l'image générée en aperçu · source : capture JB
+4
+
+Bandeau · 16:4 · grille de 9 images générées depuis un même prompt avec des graines différentes · prompt : nine-panel grid of AI-generated portraits of the same young woman in a red coat, each panel a slightly different variation of pose and light, thin white gutters, clean editorial layout · source : génération JB sur les postes de l'école (modèle Apache 2.0)
+6
+
+Ouverture de chapitre · 1:1 · une même image à 5 étapes de débruitage, du bruit pur à l'image nette · source : aperçu KSampler capturé par JB
+9
+
+Illustration de contenu · 4:3 · même graine, même prompt, rendus à 1, 2, 4 et 8 pas, disposés en ligne · source : génération JB
+11
+
+Illustration · 16:9 · deux images identiques côte à côte, même graine relancée deux fois, légende « seed 42 »
+12
+
+Ouverture de chapitre · 1:1 · gros plan sur 3 nœuds ComfyUI reliés, fils colorés bien visibles · source : capture JB
+13
+
+Illustration · 4:3 · capture d'un nœud KSampler annotée : entrées à gauche, réglages (widgets) au centre, sortie à droite · source : capture JB annotée
+17
+
+Illustration · 16:9 · capture plein écran de ComfyUI portable sur un poste de l'école, avec repères numérotés 1 à 5 · source : capture JB
+19
+
+Ouverture de chapitre · 1:1 · page d'accueil de la bibliothèque de modèles de départ ComfyUI · source : capture JB
+25
+
+Ouverture de chapitre · 1:1 · fichier LICENSE ouvert sur une page Hugging Face, ligne de licence surlignée · source : capture JB
+28
+
+Illustration · 1:1 · exemple de grille 3 × 3 annotée (lignes : pas, sampler, résolution) · source : génération JB

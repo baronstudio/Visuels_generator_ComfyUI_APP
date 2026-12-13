@@ -1,0 +1,13 @@
+{
+  "workflow": "WFs/IMAGES_Illustations_Support_Cours.json",
+  "cote_finale_px": 2080,
+  "megapixels_max_generation": 2.1,
+  "ratio_par_defaut": "1:1",
+  "style_debut": "",
+  "style_fin": "",
+  "ignorer_si_source_contient": [],
+  "prefixe_fichier": "slide_",
+  "qualite_jpg": 95,
+  "delai_max_minutes_par_image": 15,
+  "noeuds": {"prompt": "", "latent": "", "sampler": "", "sortie": ""}
+}

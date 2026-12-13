@@ -1,0 +1,179 @@
+{
+  "63": {
+    "inputs": {
+      "filename_prefix": "z-image-turbo",
+      "images": [
+        "80",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.64"
+    }
+  },
+  "80": {
+    "inputs": {
+      "text": "IA Generated_Z-Image Turbo_2026_@tech4art Conseil",
+      "font_size": 0.8,
+      "color": "#ffffff",
+      "position": "bottom",
+      "align": "right",
+      "outline": false,
+      "images": [
+        "62:8",
+        0
+      ]
+    },
+    "class_type": "TextOverlay",
+    "_meta": {
+      "title": "Draw Text Overlay"
+    }
+  },
+  "62:30": {
+    "inputs": {
+      "clip_name": "qwen_3_4b.safetensors",
+      "type": "lumina2",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.73"
+    }
+  },
+  "62:29": {
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.73"
+    }
+  },
+  "62:33": {
+    "inputs": {
+      "conditioning": [
+        "62:27",
+        0
+      ]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Conditioning Zero Out",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.73"
+    }
+  },
+  "62:8": {
+    "inputs": {
+      "samples": [
+        "62:3",
+        0
+      ],
+      "vae": [
+        "62:29",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.64"
+    }
+  },
+  "62:28": {
+    "inputs": {
+      "unet_name": "z_image_turbo_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.73"
+    }
+  },
+  "62:27": {
+    "inputs": {
+      "text": "four identical garment pieces lined up in a row, same cut in four fabric variants: matte ripstop, brushed wool, recycled mesh, waxed cotton, slate blue to pale grey colourways, macro focus on the nearest one, others softly out of focus, grey studio background",
+      "clip": [
+        "62:30",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.73"
+    }
+  },
+  "62:34": {
+    "inputs": {
+      "width": 720,
+      "height": 1024,
+      "batch_size": 1
+    },
+    "class_type": "EmptySD3LatentImage",
+    "_meta": {
+      "title": "EmptySD3LatentImage",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.64"
+    }
+  },
+  "62:35": {
+    "inputs": {
+      "shift": 3,
+      "sampling": "flow",
+      "model": [
+        "62:28",
+        0
+      ]
+    },
+    "class_type": "ModelSamplingAuraFlow",
+    "_meta": {
+      "title": "ModelSamplingAuraFlow",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.64"
+    }
+  },
+  "62:3": {
+    "inputs": {
+      "seed": 35321648471760,
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "62:35",
+        0
+      ],
+      "positive": [
+        "62:27",
+        0
+      ],
+      "negative": [
+        "62:33",
+        0
+      ],
+      "latent_image": [
+        "62:34",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.64"
+    }
+  }
+}
