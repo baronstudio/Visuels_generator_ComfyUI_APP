@@ -140,6 +140,23 @@ class ComfyCloud:
                 raise ErreurComfy(f"délai dépassé ({int(delai_max // 60)} min) : job annulé")
             time.sleep(intervalle)
 
+    # --- images d'entrée ----------------------------------------------------------
+
+    def envoyer_image(self, contenu: bytes, nom: str, type_mime: str = "image/png") -> dict:
+        """Envoie une image (POST /api/v2/assets) et renvoie la référence à placer dans un LoadImage."""
+        parties = [  # les métadonnées avant le fichier : Comfy Cloud ignore ce qui suit le fichier
+            ("content_type", (None, type_mime)),
+            ("file_path", (None, nom)),
+            ("file", (nom, contenu, type_mime)),
+        ]
+        reponse = self._requete(
+            "POST", "/api/v2/assets", files=parties, headers={"Idempotency-Key": str(uuid.uuid4())}
+        )
+        asset = self._verifier(reponse, f"envoi de l'image {nom}")
+        if not asset.get("id"):
+            raise ErreurComfy(f"envoi de l'image {nom} : pas d'identifiant dans la réponse")
+        return {"__type": "core/ASSET", "info": {"id": asset["id"]}}
+
     # --- sorties ----------------------------------------------------------------
 
     @staticmethod

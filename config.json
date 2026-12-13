@@ -7,7 +7,29 @@
   "style_fin": "",
   "ignorer_si_source_contient": [],
   "prefixe_fichier": "slide_",
+  "format_sortie": "png",
   "qualite_jpg": 95,
   "delai_max_minutes_par_image": 15,
-  "noeuds": {"prompt": "", "latent": "", "sampler": "", "sortie": ""}
+  "dossiers_entrees": [],
+  "loras_style": [
+    "pixel_art_style_z_image_turbo.safetensors",
+    "zimage-hard_edge_pixel_art.safetensors",
+    "zimage-commodore_64_style_pixel_art.safetensors",
+    "zimage-vintage_drawing_ce.safetensors",
+    "zimage-da_vinci_drawing_style_ce.safetensors",
+    "zimage-line_drawing_ce.safetensors",
+    "zimage-pencil_drawing_enhancer_ce.safetensors",
+    "zimage-sketch_style.safetensors",
+    "zimage-zyd232_s_ink_style.safetensors",
+    "zimage-classic_oil_painting_ce.safetensors",
+    "zimage-art_nouveau_style.safetensors",
+    "zimage-new_ukiyo_e_style.safetensors",
+    "zimage-retro_vintage_comics_style.safetensors"
+  ],
+  "noeuds": {
+    "prompt": "",
+    "latent": "",
+    "sampler": "",
+    "sortie": ""
+  }
 }

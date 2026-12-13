@@ -23,7 +23,7 @@ sys.path.insert(0, str(RACINE))
 
 from visuels import tableau as tb  # noqa: E402
 from visuels import workflow as wfm  # noqa: E402
-from visuels.image_sortie import enregistrer_jpg, lire_metadonnees  # noqa: E402
+from visuels.image_sortie import enregistrer_image, enregistrer_jpg, graphe_comfyui, lire_metadonnees  # noqa: E402
 
 WF = RACINE / "WFs" / "IMAGES_Illustations_Support_Cours.json"
 
@@ -124,9 +124,15 @@ class TestWorkflow(unittest.TestCase):
             self.assertIn("Export (API)", str(ctx.exception))
 
 
-def png(largeur: int, hauteur: int) -> bytes:
+def png(largeur: int, hauteur: int, prompt: dict | None = None) -> bytes:
+    """PNG de test ; avec `prompt`, ajoute le champ « prompt » comme le fait ComfyUI."""
+    from PIL.PngImagePlugin import PngInfo
+
+    infos = PngInfo()
+    if prompt is not None:
+        infos.add_text("prompt", json.dumps(prompt))
     tampon = io.BytesIO()
-    Image.new("RGB", (largeur, hauteur), (40, 90, 160)).save(tampon, "PNG")
+    Image.new("RGB", (largeur, hauteur), (40, 90, 160)).save(tampon, "PNG", pnginfo=infos)
     return tampon.getvalue()
 
 
@@ -141,6 +147,20 @@ class TestSortie(unittest.TestCase):
                 exif = image.getexif()
                 self.assertIn(0x9C9F, exif)
             self.assertEqual(lire_metadonnees(chemin), meta)
+
+    def test_png_garde_le_graphe_comfyui(self):
+        graphe = {"62:27": {"class_type": "CLIPTextEncode", "inputs": {"text": "lanterne"}}}
+        meta = {"slide": 1, "prompt": "lanterne, côté « nœud »", "seed": 42}
+        with tempfile.TemporaryDirectory() as d:
+            recadree = Path(d) / "slide_01.png"
+            enregistrer_image(png(1024, 1024, graphe), recadree, 1664, 2080, meta)
+            native = Path(d) / "slide_04_graine-1.png"
+            enregistrer_image(png(1024, 1024, graphe), native, 0, 0, meta, recadrer_image=False)
+            for chemin, taille in ((recadree, (1664, 2080)), (native, (1024, 1024))):
+                with Image.open(chemin) as image:
+                    self.assertEqual((image.format, image.size), ("PNG", taille))
+                self.assertEqual(graphe_comfyui(chemin), {"prompt": graphe})
+                self.assertEqual(lire_metadonnees(chemin), meta)
             self.assertFalse(list(Path(d).glob("*.tmp")))
 
 
@@ -169,18 +189,30 @@ class FauxComfy(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._authentifie():
             return
-        corps = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        corps_brut = self.rfile.read(int(self.headers["Content-Length"]))
         e = FauxComfy.etat
+        if self.path == "/api/v2/assets":  # envoi d'une image d'entrée (multipart)
+            positions = [corps_brut.find(f'name="{champ}"'.encode()) for champ in ("content_type", "file_path", "file")]
+            e.setdefault("assets_ordre_ok", []).append(-1 not in positions and positions == sorted(positions))
+            e["n_assets"] = e.get("n_assets", 0) + 1
+            return self._json(201, {"id": f"asset-{e['n_assets']}", "hash": "blake3:0", "size_bytes": len(corps_brut)})
+        corps = json.loads(corps_brut)
+        wf = corps["workflow"]
         e["n"] = e.get("n", 0) + 1
         job = f"job-{e['n']}"
-        latent = corps["workflow"]["62:34"]["inputs"]
-        texte = corps["workflow"]["62:27"]["inputs"]["text"]
-        e.setdefault("jobs", {})[job] = {
-            "taille": (latent["width"], latent["height"]),
-            "lectures": 0,
-            "echec": "ECHEC" in texte,
-        }
+        latent = next((n["inputs"] for n in wf.values() if n["class_type"] == "EmptySD3LatentImage"), {})
+        taille = (latent.get("width", 1024), latent.get("height", 1024))
+        if not all(isinstance(v, int) for v in taille):
+            taille = (1024, 1024)
+        textes = [n["inputs"].get("text") or n["inputs"].get("prompt") for n in wf.values()
+                  if n["class_type"] in ("CLIPTextEncode", "TextEncodeQwenImageEditPlus")]
+        texte = wf["62:27"]["inputs"]["text"] if "62:27" in wf else next((t for t in textes if t), "")
+        sorties = [i for i, n in wf.items() if n["class_type"] == "SaveImage"]
+        e.setdefault("jobs", {})[job] = {"taille": taille, "workflow": wf, "lectures": 0, "echec": "ECHEC" in texte, "sorties": sorties}
+        for sortie in sorties:
+            e.setdefault("sorties", {})[f"{job}--{sortie}"] = job
         e.setdefault("prompts", []).append(texte)
+        e.setdefault("workflows", []).append(wf)
         self._json(201, {"id": job, "status": "queued"})
 
     def do_GET(self):
@@ -188,8 +220,9 @@ class FauxComfy(BaseHTTPRequestHandler):
         base = f"http://127.0.0.1:{self.server.server_port}"
         if self.path.startswith("/signed/"):
             e.setdefault("auth_sur_url_signee", []).append(self.headers.get("Authorization"))
-            job = self.path.split("/")[2].split("?")[0]
-            donnees = png(*e["jobs"][job]["taille"])
+            sortie = self.path.split("/")[2].split("?")[0]
+            job = e["sorties"][sortie]
+            donnees = png(*e["jobs"][job]["taille"], prompt=e["jobs"][job]["workflow"])
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
             self.send_header("Content-Length", str(len(donnees)))
@@ -209,13 +242,13 @@ class FauxComfy(BaseHTTPRequestHandler):
             return self._json(200, {
                 "id": job,
                 "status": "succeeded",
-                "outputs": [{"id": job, "node_id": "63", "type": "image", "name": "z.png",
-                             "url": f"{base}/api/v2/assets/{job}/content"}],
+                "outputs": [{"id": f"{job}--{s}", "node_id": s, "type": "image", "name": f"{s}.png",
+                             "url": f"{base}/api/v2/assets/{job}--{s}/content"} for s in info["sorties"]],
             })
         if self.path.startswith("/api/v2/assets/"):
-            job = self.path.split("/")[4]
+            sortie = self.path.split("/")[4]
             self.send_response(302)
-            self.send_header("Location", f"{base}/signed/{job}?sig=abc")
+            self.send_header("Location", f"{base}/signed/{sortie}?sig=abc")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -248,13 +281,15 @@ class TestBoutEnBout(unittest.TestCase):
     def test_generation(self):
         resultat, sortie = self.lancer("--slides", "4,11")
         self.assertEqual(resultat.returncode, 0, resultat.stdout + resultat.stderr)
-        fichiers = sorted(p.name for p in sortie.glob("*.jpg"))
-        self.assertEqual(fichiers, ["slide_04.jpg", "slide_11.jpg"])
-        with Image.open(sortie / "slide_04.jpg") as image:
+        fichiers = sorted(p.name for p in sortie.glob("*.png"))
+        self.assertEqual(fichiers, ["slide_04.png", "slide_11.png"])
+        with Image.open(sortie / "slide_04.png") as image:
             self.assertEqual(image.size, (2080, 520))
-        with Image.open(sortie / "slide_11.jpg") as image:
+        with Image.open(sortie / "slide_11.png") as image:
             self.assertEqual(image.size, (2080, 1170))
-        meta = lire_metadonnees(sortie / "slide_11.jpg")
+        meta = lire_metadonnees(sortie / "slide_11.png")
+        graphe = graphe_comfyui(sortie / "slide_11.png")["prompt"]
+        self.assertEqual(graphe["62:27"]["inputs"]["text"], "two identical portraits side by side · caption seed 42")
         self.assertEqual(meta["slide"], 11)
         self.assertEqual(meta["prompt"], "two identical portraits side by side · caption seed 42")
         self.assertEqual(meta["description"], "deux images identiques côte à côte, légende « seed 42 »")
@@ -264,14 +299,14 @@ class TestBoutEnBout(unittest.TestCase):
         # Deuxième passage : nouvelles versions, rien d'écrasé.
         resultat, _ = self.lancer("--slides", "4")
         self.assertEqual(resultat.returncode, 0, resultat.stdout + resultat.stderr)
-        self.assertTrue((sortie / "slide_04_v2.jpg").exists())
+        self.assertTrue((sortie / "slide_04_v2.png").exists())
 
     def test_captures_generees_par_defaut(self):
         resultat, sortie = self.lancer()
         self.assertEqual(resultat.returncode, 0, resultat.stdout + resultat.stderr)
         self.assertEqual(
-            sorted(p.name for p in sortie.glob("*.jpg")),
-            ["slide_01_1.jpg", "slide_01_2.jpg", "slide_04.jpg", "slide_06.jpg", "slide_11.jpg"],
+            sorted(p.name for p in sortie.glob("*.png")),
+            ["slide_01_1.png", "slide_01_2.png", "slide_04.png", "slide_06.png", "slide_11.png"],
         )
 
     def test_echec_puis_suite(self):
@@ -281,7 +316,7 @@ class TestBoutEnBout(unittest.TestCase):
         self.assertEqual(resultat.returncode, 1)
         self.assertIn("ÉCHEC", resultat.stdout)
         self.assertIn("--slides 4", resultat.stdout)
-        self.assertTrue((sortie / "slide_11.jpg").exists(), "une erreur ne doit pas bloquer les lignes suivantes")
+        self.assertTrue((sortie / "slide_11.png").exists(), "une erreur ne doit pas bloquer les lignes suivantes")
 
     def test_mauvaise_cle(self):
         resultat, _ = self.lancer("--slides", "4,11", cle="fausse")
